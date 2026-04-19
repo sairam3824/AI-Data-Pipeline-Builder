@@ -1,0 +1,40 @@
+AI DATA PIPELINE BUILDER
+RUN INSTRUCTIONS
+
+1. Start Docker Desktop and run the app
+
+open -a Docker && until docker info >/dev/null 2>&1; do sleep 2; done && cd "/Users/sairammaruri/Desktop/new project/AI Data Pipeline" && docker compose up --build
+
+2. Open the app
+
+http://localhost:3000
+
+3. Demo login
+
+Email: demo@pipeline.local
+Password: demo12345
+
+4. Stop the app
+
+cd "/Users/sairammaruri/Desktop/new project/AI Data Pipeline" && docker compose down
+
+5. Rebuild from scratch if needed
+
+cd "/Users/sairammaruri/Desktop/new project/AI Data Pipeline" && docker compose down && docker compose up --build
+
+6. Production stack
+
+cd "/Users/sairammaruri/Desktop/new project/AI Data Pipeline" && cp .env.production.example .env.production && npm run docker:prod
+
+7. Production health checks
+
+http://localhost:3000/api/health
+http://localhost:8000/health
+
+NOTES
+
+- Use Docker for the easiest local run.
+- The first startup may take a few minutes because containers install dependencies and run Prisma migrations.
+- If Docker is already open, you can simply run:
+
+cd "/Users/sairammaruri/Desktop/new project/AI Data Pipeline" && docker compose up --build
