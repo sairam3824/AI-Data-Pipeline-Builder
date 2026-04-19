@@ -1,0 +1,7 @@
+{
+  "pipelineId": "demo-pipeline",
+  "cron": "0 * * * *",
+  "timezone": "Asia/Kolkata",
+  "enabled": true,
+  "description": "Run the demo pipeline at the top of every hour."
+}

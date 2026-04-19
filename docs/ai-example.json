@@ -1,0 +1,13 @@
+{
+  "prompt": "Clean column names, remove rows with missing email, split full_name into first_name and last_name, then aggregate users by country",
+  "response": {
+    "title": "Customer cleanup and aggregation",
+    "code": "df.columns = [c.strip().lower().replace(' ', '_') for c in df.columns]\nif 'email' in df.columns:\n    df = df[df['email'].notna()].copy()\nif 'full_name' in df.columns:\n    parts = df['full_name'].fillna('').str.split(' ', n=1, expand=True)\n    df['first_name'] = parts[0]\n    df['last_name'] = parts[1].fillna('')\ndf = df.groupby('country', dropna=False).agg(user_count=('email', 'count')).reset_index()\ndf = df",
+    "explanation": "This transform normalizes column names, removes records without email addresses, splits full names, and aggregates user counts by country.",
+    "warnings": [
+      "Grouping by country assumes the country column exists.",
+      "Rows with missing email will be dropped."
+    ],
+    "recommendedNodeType": "pythonCode"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "demo-pipeline",
+  "name": "Customer Cleanup Pipeline",
+  "description": "Load customer CSV data, clean names and emails, aggregate by country, and write JSON output.",
+  "graph": {
+    "nodes": [
+      {
+        "id": "csv-source",
+        "type": "csvSource",
+        "label": "Customer CSV",
+        "position": { "x": 0, "y": 120 },
+        "config": {
+          "fileId": "demo-customers",
+          "delimiter": ",",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "validation": { "valid": true, "errors": [] },
+        "previewMetadata": { "columns": ["full_name", "email", "country"], "rowCount": 12, "warnings": [] }
+      },
+      {
+        "id": "clean-python",
+        "type": "pythonCode",
+        "label": "Clean + Split Name",
+        "position": { "x": 280, "y": 120 },
+        "config": {
+          "code": "df.columns = [c.strip().lower().replace(' ', '_') for c in df.columns]\ndf = df.dropna(subset=['email']).copy()\nparts = df['full_name'].fillna('').str.split(' ', n=1, expand=True)\ndf['first_name'] = parts[0]\ndf['last_name'] = parts[1].fillna('')\ndf = df"
+        },
+        "validation": { "valid": true, "errors": [] },
+        "previewMetadata": { "columns": ["first_name", "last_name"], "rowCount": 11, "warnings": [] }
+      },
+      {
+        "id": "aggregate-country",
+        "type": "aggregate",
+        "label": "Users by Country",
+        "position": { "x": 560, "y": 120 },
+        "config": {
+          "groupBy": ["country"],
+          "aggregations": [{ "column": "email", "op": "count", "as": "user_count" }]
+        },
+        "validation": { "valid": true, "errors": [] },
+        "previewMetadata": { "columns": ["country", "user_count"], "rowCount": 4, "warnings": [] }
+      },
+      {
+        "id": "json-output",
+        "type": "jsonOutput",
+        "label": "JSON Result",
+        "position": { "x": 820, "y": 120 },
+        "config": { "filename": "users-by-country.json" },
+        "validation": { "valid": true, "errors": [] },
+        "previewMetadata": { "columns": [], "rowCount": 4, "warnings": [] }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "source": "csv-source", "target": "clean-python" },
+      { "id": "e2", "source": "clean-python", "target": "aggregate-country" },
+      { "id": "e3", "source": "aggregate-country", "target": "json-output" }
+    ],
+    "viewport": { "x": 0, "y": 0, "zoom": 1 }
+  }
+}
