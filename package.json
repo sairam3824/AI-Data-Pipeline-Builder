@@ -1,0 +1,21 @@
+{
+  "name": "ai-data-pipeline-builder",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/types"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @pipeline/web",
+    "build:web": "npm run build --workspace @pipeline/web",
+    "lint:web": "npm run lint --workspace @pipeline/web",
+    "docker:prod": "docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d",
+    "docker:prod:down": "docker compose --env-file .env.production -f docker-compose.prod.yml down",
+    "prisma:generate": "npx prisma generate --schema apps/web/prisma/schema.prisma",
+    "prisma:migrate": "npx prisma migrate dev --schema apps/web/prisma/schema.prisma",
+    "prisma:seed": "npx prisma db seed --schema apps/web/prisma/schema.prisma"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
