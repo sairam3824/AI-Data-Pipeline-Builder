@@ -1,0 +1,13 @@
+customer_id,full_name,email,country,signup_date,spend
+1,Ava Stone,ava@example.com,India,2025-01-03,120.5
+2,Liam Brooks,liam@example.com,India,2025-01-11,89.0
+3,Noah Carter,,United States,2025-01-14,64.2
+4,Emma Reed,emma@example.com,United States,2025-01-18,150.0
+5,Mia Price,mia@example.com,United Kingdom,2025-01-21,210.4
+6,Ethan Cole,ethan@example.com,Germany,2025-02-02,72.8
+7,Isla Quinn,isla@example.com,India,2025-02-07,98.3
+8,Leo Ward,leo@example.com,United Kingdom,2025-02-12,132.0
+9,Sophia James,sophia@example.com,Germany,2025-02-19,188.6
+10,Aria Lewis,aria@example.com,India,2025-02-25,77.1
+11,Lucas Hall,lucas@example.com,United States,2025-03-04,165.9
+12,Evelyn Scott,evelyn@example.com,United Kingdom,2025-03-10,143.2
