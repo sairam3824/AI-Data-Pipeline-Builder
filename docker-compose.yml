@@ -1,0 +1,159 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pipeline
+      POSTGRES_PASSWORD: pipeline
+      POSTGRES_DB: pipeline_builder
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipeline -d pipeline_builder"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - pipeline_net
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - pipeline_net
+
+  web:
+    image: node:20-bookworm
+    working_dir: /app
+    command: >
+      /bin/sh -lc
+      "npm install &&
+      npx prisma generate --schema apps/web/prisma/schema.prisma &&
+      npx prisma migrate deploy --schema apps/web/prisma/schema.prisma &&
+      npm run seed --workspace @pipeline/web &&
+      npm run dev --workspace @pipeline/web -- --hostname 0.0.0.0 --port 3000"
+    environment:
+      DATABASE_URL: postgresql://pipeline:pipeline@postgres:5432/pipeline_builder?schema=public
+      NEXTAUTH_SECRET: change-me-in-env
+      NEXTAUTH_URL: http://localhost:3000
+      APP_URL: http://localhost:3000
+      WORKER_BASE_URL: http://worker:8000
+      REDIS_URL: redis://redis:6379/0
+      ENCRYPTION_SECRET: 0123456789abcdef0123456789abcdef
+      FILE_STORAGE_ROOT: /app/storage
+      OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+      OPENROUTER_MODEL: openai/gpt-4o-mini
+      OPENROUTER_APP_NAME: AI Data Pipeline Builder
+      OPENROUTER_APP_URL: http://localhost:3000
+    volumes:
+      - .:/app
+      - storage_data:/app/storage
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    working_dir: /app/apps/worker
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      DATABASE_URL: postgresql+psycopg://pipeline:pipeline@postgres:5432/pipeline_builder
+      REDIS_URL: redis://redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: 0123456789abcdef0123456789abcdef
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: http://web:3000
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - .:/app
+      - storage_data:/app/storage
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    working_dir: /app/apps/worker
+    command: celery -A app.celery_app.celery_app worker --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://pipeline:pipeline@postgres:5432/pipeline_builder
+      REDIS_URL: redis://redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: 0123456789abcdef0123456789abcdef
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: http://web:3000
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - .:/app
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    working_dir: /app/apps/worker
+    command: celery -A app.celery_app.celery_app beat --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://pipeline:pipeline@postgres:5432/pipeline_builder
+      REDIS_URL: redis://redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: 0123456789abcdef0123456789abcdef
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: http://web:3000
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - .:/app
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+volumes:
+  postgres_data:
+  storage_data:
+
+networks:
+  pipeline_net:

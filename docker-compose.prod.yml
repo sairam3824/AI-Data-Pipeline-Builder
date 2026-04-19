@@ -1,0 +1,193 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pipeline_net
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning --requirepass "${REDIS_PASSWORD:-}"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pipeline_net
+
+  web-migrate:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: builder
+    command: ["/bin/sh", "/app/ops/web-migrate-entrypoint.sh"]
+    restart: "no"
+    environment:
+      APP_ENV: production
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL}
+      APP_URL: ${APP_URL}
+      WORKER_BASE_URL: http://worker:8000
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      FILE_STORAGE_ROOT: /app/storage
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+      OPENROUTER_APP_NAME: ${OPENROUTER_APP_NAME:-AI Data Pipeline Builder}
+      OPENROUTER_APP_URL: ${OPENROUTER_APP_URL:-${APP_URL}}
+      RUN_DB_SEED: ${RUN_DB_SEED:-false}
+    volumes:
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL}
+      APP_URL: ${APP_URL}
+      WORKER_BASE_URL: http://worker:8000
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      FILE_STORAGE_ROOT: /app/storage
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+      OPENROUTER_APP_NAME: ${OPENROUTER_APP_NAME:-AI Data Pipeline Builder}
+      OPENROUTER_APP_URL: ${OPENROUTER_APP_URL:-${APP_URL}}
+      PORT: 3000
+    volumes:
+      - storage_data:/app/storage
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+      web-migrate:
+        condition: service_completed_successfully
+    networks:
+      - pipeline_net
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${WORKER_DATABASE_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: ${APP_URL}
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - storage_data:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    command: celery -A app.celery_app.celery_app worker --loglevel=info
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${WORKER_DATABASE_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: ${APP_URL}
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    command: celery -A app.celery_app.celery_app beat --loglevel=info
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${WORKER_DATABASE_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      FILE_STORAGE_ROOT: /app/storage
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      WORKER_BASE_URL: http://worker:8000
+      APP_URL: ${APP_URL}
+      PYTHONPATH: /app/apps/worker
+    volumes:
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline_net
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+
+networks:
+  pipeline_net:
