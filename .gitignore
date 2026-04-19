@@ -1,0 +1,36 @@
+node_modules
+.next
+dist
+build
+coverage
+.turbo
+.DS_Store
+*.log
+
+# Environment files (only .example files should be committed)
+.env
+.env.local
+.env.production
+.env.production.local
+apps/web/.env
+apps/web/.env.local
+apps/worker/.env
+apps/worker/.env.local
+
+# Database
+apps/web/prisma/dev.db
+
+# Storage
+apps/web/storage
+storage
+
+# Python
+__pycache__
+.pytest_cache
+.venv
+venv
+*.pyc
+
+# Celery
+celerybeat-schedule
+celerybeat-schedule.db
